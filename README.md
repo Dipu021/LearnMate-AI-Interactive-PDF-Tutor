@@ -189,7 +189,7 @@ https://ollama.com
 Pull and run a model:
 
 ```bash
-ollama run mistral
+ollama run qwen2.5:3b
 ```
 
 You may also use:
