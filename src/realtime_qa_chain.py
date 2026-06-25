@@ -14,7 +14,7 @@ from system_prompts import (
 
 
 OLLAMA = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-MODEL = os.getenv("OLLAMA_MODEL", "mistral")
+MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 
 _history_store = {}
 MAX_HISTORY = 6

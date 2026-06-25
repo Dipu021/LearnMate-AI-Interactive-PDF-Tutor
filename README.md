@@ -75,7 +75,7 @@ cd LearnMate-AI-Interactive-PDF-Tutor
     https://ollama.com
 
 Run model:
-    ollama run mistral
+    ollama run Qwen2.5-3B
 
 ▶Run the Project
     uvicorn app_realtime:app --reload --port 8000
