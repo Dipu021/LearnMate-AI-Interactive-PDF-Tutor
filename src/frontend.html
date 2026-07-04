@@ -572,25 +572,46 @@ let isLoading = false;
 
 // ── Init ──
 window.onload = async () => {
+  console.log('=== DocChat Initializing ===');
   await initSession();
   setupDragDrop();
   document.getElementById('chat-input').addEventListener('input', updateSendBtn);
 };
 
 async function initSession() {
+  console.log('Initializing session...');
+  
   // Try to reuse existing session from localStorage
   const savedSession = localStorage.getItem('docchat_session');
   const savedDocs    = localStorage.getItem('docchat_docs');
 
+  console.log('Saved session:', savedSession);
+  console.log('Saved docs:', savedDocs);
+
   if (savedSession) {
     // Verify session still exists on the server
     try {
+      console.log('Checking if session exists on server...');
       const check = await fetch(`${API}/session/${savedSession}`);
+      console.log('Session check response:', check.status);
+      
       if (check.ok) {
+        const sessionData = await check.json();
+        console.log('Session data:', sessionData);
+        
         sessionId = savedSession;
-        uploadedDocs = savedDocs ? JSON.parse(savedDocs) : [];
+        if (sessionData.documents && Array.isArray(sessionData.documents)) {
+          uploadedDocs = sessionData.documents;
+        } else {
+          uploadedDocs = savedDocs ? JSON.parse(savedDocs) : [];
+        }
+        if (!Array.isArray(uploadedDocs)) uploadedDocs = [];
+        localStorage.setItem('docchat_docs', JSON.stringify(uploadedDocs));
+        console.log('Restored uploadedDocs:', uploadedDocs);
+        
         renderDocsList();
         updateSessionBadge(true);
+        
         if (uploadedDocs.length > 0) {
           hideWelcome();
           document.getElementById('attach-btn').classList.add('has-docs');
@@ -598,26 +619,38 @@ async function initSession() {
         }
         return;
       }
-    } catch {}
+    } catch (err) {
+      console.error('Error checking session:', err);
+    }
   }
 
   // Create new session
   try {
+    console.log('Creating new session...');
     const res = await fetch(`${API}/session/create`, { method: 'POST' });
-    if (!res.ok) throw new Error();
+    console.log('Create session response:', res.status);
+    
+    if (!res.ok) throw new Error('Failed to create session');
+    
     const data = await res.json();
+    console.log('New session data:', data);
+    
     sessionId = data.session_id;
     uploadedDocs = [];
     localStorage.setItem('docchat_session', sessionId);
     localStorage.setItem('docchat_docs', JSON.stringify([]));
     updateSessionBadge(true);
-  } catch {
+    renderDocsList();
+    console.log('New session created:', sessionId);
+  } catch (err) {
+    console.error('Error creating session:', err);
     updateSessionBadge(false);
     showToast('Cannot reach backend. Start uvicorn first.', 'error');
   }
 }
 
 async function newSession() {
+  console.log('Starting new session...');
   sessionId = null;
   uploadedDocs = [];
   localStorage.removeItem('docchat_session');
@@ -633,15 +666,23 @@ function toggleUploadZone() {
   const zone = document.getElementById('upload-zone');
   const isVisible = zone.style.display === 'block';
   zone.style.display = isVisible ? 'none' : 'block';
+  console.log('Upload zone toggled:', !isVisible);
 }
 
 function setupDragDrop() {
   const zone = document.getElementById('upload-zone');
-  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  
+  zone.addEventListener('dragover', e => { 
+    e.preventDefault(); 
+    zone.classList.add('dragover'); 
+  });
+  
   zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  
   zone.addEventListener('drop', e => {
     e.preventDefault();
     zone.classList.remove('dragover');
+    console.log('Files dropped on upload zone');
     handleFiles(e.dataTransfer.files);
   });
 
@@ -651,28 +692,39 @@ function setupDragDrop() {
     document.getElementById('upload-zone').style.display = 'block';
     document.getElementById('upload-zone').classList.add('dragover');
   });
+  
   document.getElementById('chat-area').addEventListener('drop', e => {
     e.preventDefault();
     document.getElementById('upload-zone').classList.remove('dragover');
+    console.log('Files dropped on chat area');
     handleFiles(e.dataTransfer.files);
   });
 
   document.getElementById('file-input').addEventListener('change', e => {
+    console.log('Files selected via input');
     handleFiles(e.target.files);
     e.target.value = '';
   });
 }
 
 async function handleFiles(files) {
-  if (!sessionId) { showToast('No active session', 'error'); return; }
+  console.log('Handling files:', files.length);
+  
+  if (!sessionId) { 
+    showToast('No active session', 'error'); 
+    return; 
+  }
+  
   document.getElementById('upload-zone').style.display = 'none';
 
   for (const file of files) {
+    console.log('Processing file:', file.name);
     await uploadFile(file);
   }
 }
 
 async function uploadFile(file) {
+  console.log('Uploading file:', file.name, 'Size:', file.size);
   showUploadProgress(`Indexing "${file.name}"…`);
 
   const form = new FormData();
@@ -680,22 +732,56 @@ async function uploadFile(file) {
 
   try {
     const res = await fetch(`${API}/upload?session_id=${sessionId}`, {
-      method: 'POST', body: form
+      method: 'POST', 
+      body: form
     });
+    
     const data = await res.json();
+    console.log('Upload response status:', res.status);
+    console.log('Upload response data:', data);
 
     if (res.ok) {
-      uploadedDocs.push(file.name);
-      localStorage.setItem('docchat_docs', JSON.stringify(uploadedDocs));
-      renderDocsList();
-      addSystemMessage(`📄 **${file.name}** uploaded and indexed. You can now ask questions about it.`);
+      console.log('✓ Upload successful! Fetching updated document list from backend...');
+      
+      try {
+        const sessionRes = await fetch(`${API}/session/${sessionId}`);
+        if (sessionRes.ok) {
+          const sessionData = await sessionRes.json();
+          console.log('✓ Session data from backend:', sessionData);
+          
+          if (sessionData.documents && Array.isArray(sessionData.documents)) {
+            uploadedDocs = sessionData.documents;
+            console.log('✓ Updated uploadedDocs from backend:', uploadedDocs);
+          }
+        } else {
+          console.error('✗ Failed to fetch session:', sessionRes.status);
+        }
+      } catch (err) {
+        console.error('✗ Error fetching session:', err);
+      }
+
+      if (!Array.isArray(uploadedDocs)) uploadedDocs = [];
+      if (!uploadedDocs.includes(file.name)) {
+        uploadedDocs.push(file.name);
+        console.log('✓ Added missing document entry to uploadedDocs:', file.name);
+      }
+
+      const docsJson = JSON.stringify(uploadedDocs);
+      localStorage.setItem('docchat_docs', docsJson);
+      console.log('✓ Saved to localStorage:', docsJson);
+
       document.getElementById('attach-btn').classList.add('has-docs');
+      renderDocsList();
       hideWelcome();
+      addSystemMessage(`📄 **${file.name}** uploaded and indexed. You can now ask questions about it.`);
       showToast(`${file.name} ready`, 'success');
+      console.log('✓ Upload complete - document should now appear in sidebar');
     } else {
+      console.error('✗ Upload failed:', data);
       showToast(data.detail || 'Upload failed', 'error');
     }
-  } catch {
+  } catch (err) {
+    console.error('✗ Upload error:', err);
     showToast('Upload failed — is the server running?', 'error');
   } finally {
     hideUploadProgress();
@@ -706,17 +792,26 @@ function showUploadProgress(msg) {
   const el = document.getElementById('upload-progress');
   document.getElementById('upload-progress-text').textContent = msg;
   el.classList.add('show');
+  console.log('Showing upload progress:', msg);
 }
+
 function hideUploadProgress() {
   document.getElementById('upload-progress').classList.remove('show');
+  console.log('Hiding upload progress');
 }
 
 // ── Chat ──
 async function sendMessage() {
   const input = document.getElementById('chat-input');
   const query = input.value.trim();
+  
+  console.log('Send message called. Query:', query, 'IsLoading:', isLoading, 'SessionId:', sessionId);
+  
   if (!query || isLoading) return;
-  if (!sessionId) { showToast('No active session', 'error'); return; }
+  if (!sessionId) { 
+    showToast('No active session', 'error'); 
+    return; 
+  }
 
   hideWelcome();
   addMessage('user', query);
@@ -729,12 +824,17 @@ async function sendMessage() {
   updateSendBtn();
 
   try {
+    console.log('Sending query to backend...');
     const res = await fetch(`${API}/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId, query })
     });
+    
     const data = await res.json();
+    console.log('Query response status:', res.status);
+    console.log('Query response:', data);
+    
     removeTyping(typingId);
 
     if (res.ok) {
@@ -742,7 +842,8 @@ async function sendMessage() {
     } else {
       addMessage('ai', `⚠️ ${data.detail || 'Something went wrong.'}`);
     }
-  } catch {
+  } catch (err) {
+    console.error('Query error:', err);
     removeTyping(typingId);
     addMessage('ai', '⚠️ Cannot reach the backend. Make sure uvicorn is running.');
   } finally {
@@ -754,9 +855,11 @@ async function sendMessage() {
 async function clearHistory() {
   if (!sessionId) return;
   try {
+    console.log('Clearing history for session:', sessionId);
     await fetch(`${API}/clear-history/${sessionId}`, { method: 'POST' });
     showToast('Conversation history cleared');
-  } catch {
+  } catch (err) {
+    console.error('Clear history error:', err);
     showToast('Could not clear history', 'error');
   }
 }
@@ -780,6 +883,8 @@ function updateSendBtn() {
 
 // ── DOM helpers ──
 function addMessage(role, text) {
+  console.log('Adding message:', role, text.substring(0, 50) + '...');
+  
   const container = document.getElementById('chat-inner');
   const div = document.createElement('div');
   div.className = `message ${role}`;
@@ -797,6 +902,8 @@ function addMessage(role, text) {
 }
 
 function addSystemMessage(text) {
+  console.log('Adding system message:', text);
+  
   const container = document.getElementById('chat-inner');
   const div = document.createElement('div');
   div.className = 'message ai';
@@ -811,6 +918,8 @@ function addSystemMessage(text) {
 let typingCounter = 0;
 function addTyping() {
   const id = 'typing-' + (++typingCounter);
+  console.log('Adding typing indicator:', id);
+  
   const container = document.getElementById('chat-inner');
   const div = document.createElement('div');
   div.className = 'message ai';
@@ -830,6 +939,7 @@ function addTyping() {
 
 function removeTyping(id) {
   const el = document.getElementById(id);
+  console.log('Removing typing indicator:', id);
   if (el) el.remove();
 }
 
@@ -849,10 +959,12 @@ function scrollToBottom() {
 
 function hideWelcome() {
   const w = document.getElementById('welcome-screen');
+  console.log('Hiding welcome screen');
   if (w) w.remove();
 }
 
 function clearChatUI() {
+  console.log('Clearing chat UI');
   const container = document.getElementById('chat-inner');
   container.innerHTML = `
     <div class="welcome" id="welcome-screen">
@@ -871,17 +983,26 @@ function clearChatUI() {
 
 // ── Docs list ──
 function renderDocsList() {
+  console.log('=== renderDocsList called ===');
+  console.log('uploadedDocs array:', uploadedDocs);
+  console.log('uploadedDocs length:', uploadedDocs.length);
+  
   const list = document.getElementById('docs-list');
-
+  
   // Fully rebuild the list every time
   list.innerHTML = '';
+  console.log('Cleared docs-list innerHTML');
 
   if (uploadedDocs.length === 0) {
+    console.log('No docs, showing empty state');
     list.innerHTML = `<div class="empty-docs" id="empty-docs-hint">No documents yet.<br>Upload a PDF or image to get started.</div>`;
     return;
   }
 
+  console.log('Rendering', uploadedDocs.length, 'documents');
   uploadedDocs.forEach((name, i) => {
+    console.log('Rendering doc:', name, 'at index:', i);
+    
     const ext = name.split('.').pop().toLowerCase();
     const icon = ext === 'pdf' ? '📄' : '🖼️';
     const item = document.createElement('div');
@@ -892,11 +1013,15 @@ function renderDocsList() {
       <button class="doc-remove" title="Remove from list" onclick="removeDoc(${i})">✕</button>
     `;
     list.appendChild(item);
+    console.log('Added doc item to DOM');
   });
+  console.log('=== renderDocsList complete ===');
 }
 
 function removeDoc(i) {
+  console.log('Removing doc at index:', i);
   uploadedDocs.splice(i, 1);
+  localStorage.setItem('docchat_docs', JSON.stringify(uploadedDocs));
   renderDocsList();
   if (uploadedDocs.length === 0) {
     document.getElementById('attach-btn').classList.remove('has-docs');
@@ -907,6 +1032,8 @@ function removeDoc(i) {
 function updateSessionBadge(active) {
   const dot  = document.getElementById('session-dot');
   const text = document.getElementById('session-text');
+  console.log('Updating session badge. Active:', active, 'SessionId:', sessionId);
+  
   if (active && sessionId) {
     dot.classList.remove('inactive');
     text.textContent = sessionId.slice(0, 8) + '…';
@@ -921,6 +1048,7 @@ function showToast(msg, type = '') {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.className = 'toast show' + (type ? ' ' + type : '');
+  console.log('Toast:', type, msg);
   clearTimeout(t._timer);
   t._timer = setTimeout(() => t.className = 'toast', 3000);
 }
