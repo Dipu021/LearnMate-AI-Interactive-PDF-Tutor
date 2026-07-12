@@ -290,7 +290,6 @@ Generated Response
 Developed by:
 
 * **Dipu Thakur**
-* **Rajeev Kumar Singh**
 
 ---
 
