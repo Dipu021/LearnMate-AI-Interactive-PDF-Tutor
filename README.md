@@ -4,7 +4,7 @@
 
 **AI-Powered Document Question Answering System**
 
-Upload PDFs or images and chat with your documents in real time using Retrieval-Augmented Generation (RAG), OCR, Hybrid Search, and Local LLMs powered by Ollama.
+Upload PDFs or images and chat with your documents using Hybrid Retrieval (FAISS + BM25), OCR, Conversational Memory, and Groq-powered Large Language Models.
 
 </div>
 
@@ -16,11 +16,11 @@ LearnMate AI is a real-time document intelligence system that enables users to u
 
 The system combines:
 
-* Semantic Search
-* Hybrid Retrieval (FAISS + BM25)
-* OCR for scanned documents
-* Conversational Memory
-* Local LLM Inference using Ollama
+• Semantic Search
+• Hybrid Retrieval (FAISS + BM25)
+• OCR for scanned documents
+• Conversational Memory
+• High-speed LLM inference using the Groq API
 
 This allows users to ask questions, request summaries, and perform follow-up queries while maintaining conversational context.
 
@@ -41,6 +41,7 @@ This allows users to ask questions, request summaries, and perform follow-up que
 * Context-aware responses
 * Follow-up question support
 * Prompt-engineered RAG pipeline
+* Powered by Groq-hosted LLMs for low-latency responses
 
 ### 🔍 Hybrid Retrieval
 
@@ -105,13 +106,16 @@ This allows users to ask questions, request summaries, and perform follow-up que
               Hybrid Retrieval Layer
                         │
                         ▼
-                Prompt Engineering
+                  Prompt Engineering
                         │
                         ▼
-                 Ollama Local LLM
+                  Groq API
                         │
                         ▼
-                    Response
+                  Large Language Model
+                        │
+                        ▼
+                  Response
 ```
 
 ---
@@ -180,22 +184,13 @@ pip install -r requirements.txt
 
 ---
 
-## 🤖 Install Ollama
+### 4. Configure Environment Variables
 
-Download and install Ollama from:
+Create a `.env` file in the project root:
 
-https://ollama.com
-
-Pull and run a model:
-
-```bash
-ollama run qwen2.5:3b
-```
-
-You may also use:
-
-```bash
-ollama run llama3
+```env
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=llama-3.3-70b-versatile
 ```
 
 ## ▶️ Running the Application
@@ -241,10 +236,10 @@ Hybrid Retrieval
 Prompt Construction
       │
       ▼
-Ollama LLM
+Groq API
       │
       ▼
-Generated Response
+LLM Response
 ```
 
 ---
@@ -254,7 +249,7 @@ Generated Response
 | Category        | Technology                     |
 | --------------- | ------------------------------ |
 | Backend         | FastAPI                        |
-| LLM             | Ollama                         |
+| LLM             | Groq API                         |
 | Embeddings      | Sentence Transformers (MiniLM) |
 | Vector Database | FAISS                          |
 | Retrieval       | BM25                           |
@@ -266,7 +261,7 @@ Generated Response
 
 ## 📌 Notes
 
-* Ensure Ollama is running before sending queries.
+* Configure a valid Groq API key in the `.env` file before starting the application.
 * Initial embedding model download may take a few minutes.
 * Best performance is achieved with text-based PDFs.
 * OCR accuracy depends on image quality and document clarity.
@@ -295,14 +290,15 @@ Developed by:
 
 ## ⭐ Future Enhancements
 
-* Streamlit / React Frontend
-* Multi-document chat
-* Citation and source highlighting
-* PostgreSQL + pgvector support
-* Document summarization
-* User authentication
-* Docker deployment
-* Cloud deployment support
+• Streamlit / React Frontend
+• Multi-document chat
+• Citation and source highlighting
+• PostgreSQL + pgvector support
+• Document summarization
+• User authentication
+• Docker deployment
+• Render / AWS deployment
+• Support for multiple LLM providers (Groq, OpenAI, Gemini, Ollama)
 
 ---
 
