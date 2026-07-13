@@ -1,12 +1,11 @@
 import os
-import requests
 from collections import deque
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 
-from session_store import get_session
-from system_prompts import *
-from system_prompts import (
+from .session_store import get_session
+from .system_prompts import *
+from .system_prompts import (
     RAG_PROMPT,
     CASUAL_RESPONSE_PROMPT,
     FALLBACK_PROMPT,

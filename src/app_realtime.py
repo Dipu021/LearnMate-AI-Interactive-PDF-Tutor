@@ -5,9 +5,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List
 
-import session_store
-import document_ingestion
-import realtime_qa_chain
+from . import session_store
+from . import document_ingestion
+from . import realtime_qa_chain
+from fastapi.responses import FileResponse
 
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -51,6 +52,13 @@ class SessionInfoResponse(BaseModel):
     total_chunks: int
     documents: List[str]
 
+
+# App Interface
+BASE_DIR = os.path.dirname(__file__)
+
+@app.get("/")
+async def home():
+    return FileResponse(os.path.join(BASE_DIR, "frontend.html"))
 
 # ===========================================================
 # SESSION
