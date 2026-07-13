@@ -1,6 +1,8 @@
 import os
 import requests
 from collections import deque
+from dotenv import load_dotenv
+from langchain_groq import ChatGroq
 
 from session_store import get_session
 from system_prompts import *
@@ -12,21 +14,24 @@ from system_prompts import (
     CONTEXT_CHECK_PROMPT,
 )
 
+load_dotenv()
 
-OLLAMA = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+
+
+client = ChatGroq(
+    api_key=os.getenv("GROQ_API_KEY"),
+    model="llama-3.3-70b-versatile",
+)
+
 
 _history_store = {}
 MAX_HISTORY = 6
 
 
-def call_llm(prompt):
-    r = requests.post(
-        f"{OLLAMA}/api/generate",
-        json={"model": MODEL, "prompt": prompt, "stream": False},
-        timeout=120,
-    )
-    return r.json().get("response", "").strip()
+
+def call_llm(prompt: str) -> str:
+    response = client.invoke(prompt)
+    return response.content.strip()
 
 
 def is_casual(query: str) -> bool:
